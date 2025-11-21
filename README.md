@@ -1,177 +1,198 @@
-# TailAdmin Next.js - Free Next.js Tailwind Admin Dashboard Template
+# AttendEase - School Attendance Management System
 
-TailAdmin is a free and open-source admin dashboard template built on **Next.js and Tailwind CSS** providing developers with everything they need to create a feature-rich and data-driven: back-end, dashboard, or admin panel solution for any sort of web project.
+**AttendEase** is a modern, comprehensive attendance management system for schools built with Next.js, Tailwind CSS, and Zustand. It features role-based dashboards, real-time analytics, subscription management, and responsive design.
 
-![TailAdmin - Next.js Dashboard Preview](./banner.png)
+## 🌟 Features
 
-With TailAdmin Next.js, you get access to all the necessary dashboard UI components, elements, and pages required to build a high-quality and complete dashboard or admin panel. Whether you're building a dashboard or admin panel for a complex web application or a simple website. 
+- **Role-based Access**: Owner, Teacher, and Admin dashboards with appropriate permissions
+- **Attendance Management**: Real-time attendance tracking with multiple status options (Present, Absent, Late, Excused)
+- **Analytics Dashboard**: Detailed insights with charts and visualizations
+- **Subscription System**: Plan management with free, pro, and enterprise tiers
+- **Responsive Design**: Works seamlessly on desktop, tablet, and mobile devices
+- **Offline Support**: Mark attendance even without internet connection
+- **Real-time Updates**: Optimistic UI updates for smooth user experience
 
-TailAdmin utilizes the powerful features of **Next.js 15** and common features of Next.js such as server-side rendering (SSR), static site generation (SSG), and seamless API route integration. Combined with the advancements of **React 19** and the robustness of **TypeScript**, TailAdmin is the perfect solution to help get your project up and running quickly.
+## 🛠 Tech Stack
 
-## Overview
+- **Framework**: Next.js 16
+- **Styling**: Tailwind CSS, TailAdmin components
+- **State Management**: Zustand
+- **Data Fetching**: React Query
+- **Charts**: Recharts
+- **Icons**: Lucide React
+- **Animations**: Framer Motion
 
-TailAdmin provides essential UI components and layouts for building feature-rich, data-driven admin dashboards and control panels. It's built on:
+## 📋 Project Structure
 
-- Next.js 16.x
-- React 19
-- TypeScript
-- Tailwind CSS V4
-
-### Quick Links
-- [✨ Visit Website](https://tailadmin.com)
-- [📄 Documentation](https://tailadmin.com/docs)
-- [⬇️ Download](https://tailadmin.com/download)
-- [🖌️ Figma Design File (Community Edition)](https://www.figma.com/community/file/1463141366275764364)
-- [⚡ Get PRO Version](https://tailadmin.com/pricing)
-
-### Demos
-- [Free Version](https://nextjs-free-demo.tailadmin.com)
-- [Pro Version](https://nextjs-demo.tailadmin.com)
-
-### Other Versions
-- [HTML Version](https://github.com/TailAdmin/tailadmin-free-tailwind-dashboard-template)
-- [React Version](https://github.com/TailAdmin/free-react-tailwind-admin-dashboard)
-- [Vue.js Version](https://github.com/TailAdmin/vue-tailwind-admin-dashboard)
-
-## Installation
-
-### Prerequisites
-To get started with TailAdmin, ensure you have the following prerequisites installed and set up:
-
-- Node.js 18.x or later (recommended to use Node.js 20.x or later)
-
-### Cloning the Repository
-Clone the repository using the following command:
-
-```bash
-git clone https://github.com/TailAdmin/free-nextjs-admin-dashboard.git
+```
+src/
+├── app/                    # Next.js 16 app router pages
+│   ├── (marketing)/       # Landing pages
+│   ├── auth/              # Authentication pages
+│   ├── dashboard/         # Role-based dashboards
+│   │   ├── owner/         # Owner dashboard pages
+│   │   ├── teacher/       # Teacher dashboard pages
+│   │   └── admin/         # Admin dashboard pages
+├── components/            # Reusable UI components
+├── lib/                   # Hooks, API wrappers, stores
+│   ├── api/               # API endpoints and fetcher
+│   ├── hooks/             # Custom React hooks
+│   ├── store/             # Zustand stores
+├── types/                 # TypeScript type definitions
 ```
 
-> Windows Users: place the repository near the root of your drive if you face issues while cloning.
+## 🚀 Getting Started
 
-1. Install dependencies:
-    ```bash
-    npm install
-    # or
-    yarn install
-    ```
-    > Use `--legacy-peer-deps` flag if you face peer-dependency error during installation.
+### Prerequisites
 
-2. Start the development server:
-    ```bash
-    npm run dev
-    # or
-    yarn dev
-    ```
+- Node.js 18+ 
+- pnpm (or npm/yarn)
 
-## Components
+### Installation
 
-TailAdmin is a pre-designed starting point for building a web-based dashboard using Next.js and Tailwind CSS. The template includes:
+1. Clone the repository:
+   ```bash
+   git clone <repository-url>
+   cd school-attendance-system
+   ```
 
-- Sophisticated and accessible sidebar
-- Data visualization components
-- Profile management and custom 404 page
-- Tables and Charts(Line and Bar)
-- Authentication forms and input elements
-- Alerts, Dropdowns, Modals, Buttons and more
-- Can't forget Dark Mode 🕶️
+2. Install dependencies:
+   ```bash
+   pnpm install
+   # or
+   npm install
+   ```
 
-All components are built with React and styled using Tailwind CSS for easy customization.
+3. Set up environment variables:
+   ```bash
+   cp .env.example .env.local
+   # Update with your API URLs and other configurations
+   ```
 
-## Feature Comparison
+4. Run the development server:
+   ```bash
+   pnpm dev
+   # or
+   npm run dev
+   ```
 
-### Free Version
-- 1 Unique Dashboard
-- 30+ dashboard components
-- 50+ UI elements
-- Basic Figma design files
-- Community support
+5. Open [http://localhost:3000](http://localhost:3000) in your browser
 
-### Pro Version
-- 7 Unique Dashboards: Analytics, Ecommerce, Marketing, CRM, SaaS, Stocks, Logistics (more coming soon)
-- 500+ dashboard components and UI elements
-- Complete Figma design file
-- Email support
+## 🏗️ Architecture
 
-To learn more about pro version features and pricing, visit our [pricing page](https://tailadmin.com/pricing).
+### Authentication
+- JWT-based authentication
+- Role-based routing
+- Persistent login state with Zustand
+- Protected routes for dashboard access
 
-## Changelog
+### State Management
+- **Auth Store**: Manages user session, tokens, and profile
+- **UI Store**: Handles theme, sidebar state, and modal visibility
+- **Attendance Store**: Manages offline attendance queue
 
-### Version 2.1.0 - [November 15, 2025]
-- Updated to Next.js 16.x
-- Fixed all reported minor bugs
+### API Integration
+- Unified API fetcher with error handling
+- React Query for server state management
+- Automatic token injection
+- Stale-while-revalidate caching strategy
 
-### Version 2.0.2 - [March 25, 2025]
+### Components
+- TailAdmin-styled UI components
+- Responsive layouts
+- Reusable chart components
+- Form components with validation
+- Modal and dialog components
 
-- Upgraded to Next v15.2.3 for [CVE-2025-29927](https://nextjs.org/blog/cve-2025-29927) concerns
-- Included overrides vectormap for packages to prevent peer dependency errors during installation.
-- Migrated from react-flatpickr to flatpickr package for React 19 support
+## 🎨 UI Components
 
-### Version 2.0.1 - [February 27, 2025]
+The application uses a consistent design system with:
 
-#### Update Overview
+- Tailwind CSS for styling
+- TailAdmin components for dashboard layouts
+- Responsive design for all screen sizes
+- Dark/light theme support
+- Accessible components following WCAG guidelines
 
-- Upgraded to Tailwind CSS v4 for better performance and efficiency.
-- Updated class usage to match the latest syntax and features.
-- Replaced deprecated class and optimized styles.
+## 📊 Analytics
 
-#### Next Steps
+- Attendance trends over time
+- Class performance metrics
+- Student attendance heatmaps
+- Weekly and monthly reports
+- Visualizations using Recharts
 
-- Run npm install or yarn install to update dependencies.
-- Check for any style changes or compatibility issues.
-- Refer to the Tailwind CSS v4 [Migration Guide](https://tailwindcss.com/docs/upgrade-guide) on this release. if needed.
-- This update keeps the project up to date with the latest Tailwind improvements. 🚀
+## 💳 Subscription System
 
-### v2.0.0 (February 2025)
-A major update focused on Next.js 15 implementation and comprehensive redesign.
+- Tiered pricing plans (Free, Pro, Enterprise)
+- Stripe integration for payments
+- Plan limits and feature restrictions
+- Subscription status management
+- Upgrading/downgrading capabilities
 
-#### Major Improvements
-- Complete redesign using Next.js 15 App Router and React Server Components
-- Enhanced user interface with Next.js-optimized components
-- Improved responsiveness and accessibility
-- New features including collapsible sidebar, chat screens, and calendar
-- Redesigned authentication using Next.js App Router and server actions
-- Updated data visualization using ApexCharts for React
+## 📱 Mobile Responsiveness
 
-#### Breaking Changes
+- Touch-friendly attendance marking interface
+- Responsive layouts for all screen sizes
+- Optimized for both iOS and Android devices
+- Offline-first approach for attendance marking
 
-- Migrated from Next.js 14 to Next.js 15
-- Chart components now use ApexCharts for React
-- Authentication flow updated to use Server Actions and middleware
+## 🔐 Security
 
-[Read more](https://tailadmin.com/docs/update-logs/nextjs) on this release.
+- JWT token management
+- Secure session handling
+- Role-based access control
+- Input validation and sanitization
 
-#### Breaking Changes
-- Migrated from Next.js 14 to Next.js 15
-- Chart components now use ApexCharts for React
-- Authentication flow updated to use Server Actions and middleware
+## 🧪 Testing
 
-### v1.3.4 (July 01, 2024)
-- Fixed JSvectormap rendering issues
+The application follows modern testing practices:
 
-### v1.3.3 (June 20, 2024)
-- Fixed build error related to Loader component
+- Component testing with Jest and React Testing Library
+- API integration tests
+- End-to-end testing with Playwright (recommended setup)
 
-### v1.3.2 (June 19, 2024)
-- Added ClickOutside component for dropdown menus
-- Refactored sidebar components
-- Updated Jsvectormap package
+## 🚢 Deployment
 
-### v1.3.1 (Feb 12, 2024)
-- Fixed layout naming consistency
-- Updated styles
+### Vercel (Recommended)
+```bash
+# Deploy to Vercel directly from GitHub
+vercel --prod
+```
 
-### v1.3.0 (Feb 05, 2024)
-- Upgraded to Next.js 14
-- Added Flatpickr integration
-- Improved form elements
-- Enhanced multiselect functionality
-- Added default layout component
+### Other Platforms
+- Netlify
+- AWS Amplify
+- Any platform supporting Next.js static exports
 
-## License
+## 🤝 Contributing
 
-TailAdmin Next.js Free Version is released under the MIT License.
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add some amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
 
-## Support
+## 📄 License
 
-If you find this project helpful, please consider giving it a star on GitHub. Your support helps us continue developing and maintaining this template.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🆘 Support
+
+If you encounter any issues or have questions:
+
+1. Check the existing issues
+2. Create a new issue with detailed information
+3. Include steps to reproduce if applicable
+
+## 🙏 Acknowledgments
+
+- Built with [Next.js](https://nextjs.org/)
+- UI components with [Tailwind CSS](https://tailwindcss.com/)
+- State management with [Zustand](https://zustand-demo.pmnd.rs/)
+- Charts with [Recharts](https://recharts.org/)
+- Icons from [Lucide](https://lucide.dev/)
+
+---
+
+Made with ❤️ for educators and school administrators

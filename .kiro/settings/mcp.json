@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "stunk": {
+      "httpUrl": "https://mcp-stunk.aqmhussein.workers.dev/mcp"
+    }
+  }
+}
