@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -20,21 +20,46 @@ import { PRICING_PLANS, ROUTES } from '@/lib/constants';
 import { useAuthStore } from '@/lib/store/auth.store';
 import { useState } from 'react';
 
-export default function LandingPage() {
+function LandingPageContent() {
   const router = useRouter();
-  const { isAuthenticated, user } = useAuthStore();
+  const searchParams = useSearchParams();
+  const { isAuthenticated, user, setAuth } = useAuthStore();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (isAuthenticated && user) {
+    const token = searchParams.get('token');
+    const userParam = searchParams.get('user');
+
+    if (token && userParam) {
+      try {
+        const parsedUser = JSON.parse(userParam);
+        setAuth(token, parsedUser);
+
+        // Clear URL parameters
+        const newUrl = window.location.pathname;
+        window.history.replaceState({}, '', newUrl);
+
+        const roleRoutes = {
+          school_owner: ROUTES.OWNER_DASHBOARD,
+          teacher: ROUTES.TEACHER_DASHBOARD,
+          admin: ROUTES.ADMIN_DASHBOARD,
+        };
+
+        // @ts-ignore
+        // router.push(roleRoutes[parsedUser.role] || ROUTES.OWNER_DASHBOARD);
+      } catch (error) {
+        console.error('Error parsing user data:', error);
+      }
+    } else if (isAuthenticated && user) {
       const roleRoutes = {
         school_owner: ROUTES.OWNER_DASHBOARD,
         teacher: ROUTES.TEACHER_DASHBOARD,
         admin: ROUTES.ADMIN_DASHBOARD,
       };
+      // @ts-ignore
       router.push(roleRoutes[user.role]);
     }
-  }, [isAuthenticated, user, router]);
+  }, [isAuthenticated, user, router, searchParams, setAuth]);
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -322,8 +347,8 @@ export default function LandingPage() {
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1 }}
                 className={`relative p-8 rounded-2xl transition-all duration-300 ${plan.popular
-                    ? 'bg-gray-900 text-white shadow-2xl scale-105 z-10 ring-4 ring-blue-500/20'
-                    : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-xl hover:border-blue-500'
+                  ? 'bg-gray-900 text-white shadow-2xl scale-105 z-10 ring-4 ring-blue-500/20'
+                  : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:shadow-xl hover:border-blue-500'
                   }`}
               >
                 {plan.popular && (
@@ -355,8 +380,8 @@ export default function LandingPage() {
                 <Link
                   href={ROUTES.REGISTER}
                   className={`block w-full py-4 px-6 rounded-xl text-center font-bold transition-all ${plan.popular
-                      ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-600/30'
-                      : 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600'
+                    ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-600/30'
+                    : 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600'
                     }`}
                 >
                   Get Started
@@ -458,6 +483,14 @@ export default function LandingPage() {
         </div>
       </footer>
     </div>
+  );
+}
+
+export default function LandingPage() {
+  return (
+    <Suspense fallback={null}>
+      <LandingPageContent />
+    </Suspense>
   );
 }
 

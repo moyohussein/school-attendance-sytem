@@ -1,5 +1,5 @@
 // Core Types
-export type UserRole = 'school_owner' | 'teacher' | 'admin';
+export type UserRole = 'school_owner' | 'teacher' | 'admin' | 'super_admin' | 'guest';
 
 export interface User {
   id: string;
@@ -7,7 +7,10 @@ export interface User {
   name: string;
   role: UserRole;
   schoolId?: string;
-  createdAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 export interface School {
@@ -25,7 +28,7 @@ export interface School {
 
 export interface Teacher {
   id: string;
-  userId: string;
+  userId?: string;
   schoolId: string;
   name: string;
   email: string;
@@ -34,6 +37,8 @@ export interface Teacher {
   joinedAt?: string;
   phone?: string;
   bio?: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 export interface Student {
@@ -46,6 +51,11 @@ export interface Student {
   grade: string;
   status: 'active' | 'inactive';
   createdAt: string;
+  updatedAt?: string;
+  firstName?: string;
+  lastName?: string;
+  parentEmail?: string;
+  parentPhone?: string;
 }
 
 export interface Class {
@@ -109,6 +119,25 @@ export interface AnalyticsData {
   }>;
 }
 
+export interface GlobalAnalyticsData {
+  totalSchools: number;
+  totalUsers: number;
+  activeSubscriptions: number;
+  monthlyRevenue: number;
+  schoolsGrowth: Array<{
+    name: string;
+    schools: number;
+  }>;
+  revenueGrowth: Array<{
+    name: string;
+    revenue: number;
+  }>;
+  subscriptionDistribution: Array<{
+    name: string;
+    value: number;
+  }>;
+}
+
 // API Response Types
 export interface ApiResponse<T> {
   success: boolean;
@@ -136,7 +165,7 @@ export interface RegisterData {
   email: string;
   password: string;
   schoolName?: string;
-  role?: string
+  role: "school_owner" | "guest";
 }
 
 export interface InviteTeacherData {

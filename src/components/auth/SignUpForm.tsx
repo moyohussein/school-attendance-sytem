@@ -18,6 +18,7 @@ export default function SignUpForm() {
   const [schoolName, setSchoolName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"school_owner" | "guest">("school_owner");
 
   const register = useRegister();
 
@@ -28,6 +29,7 @@ export default function SignUpForm() {
       email,
       password,
       schoolName,
+      role,
     });
   };
 
@@ -130,9 +132,44 @@ export default function SignUpForm() {
                       )}
                     </button>
                   </div>
-                </div>
+                 </div>
 
-                {register.isError && (
+                 {/* Role Selection */}
+                 <div>
+                   <Label>Account Type</Label>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+                     <button
+                       type="button"
+                       onClick={() => setRole("school_owner")}
+                       className={`p-4 border rounded-xl text-left transition-colors ${
+                         role === "school_owner"
+                           ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                           : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
+                       }`}
+                     >
+                       <div className="font-medium text-gray-900 dark:text-white">School Owner</div>
+                       <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                         Create and manage your school
+                       </div>
+                     </button>
+                     <button
+                       type="button"
+                       onClick={() => setRole("guest")}
+                       className={`p-4 border rounded-xl text-left transition-colors ${
+                         role === "guest"
+                           ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                           : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
+                       }`}
+                     >
+                       <div className="font-medium text-gray-900 dark:text-white">Guest</div>
+                       <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                         Explore the platform first
+                       </div>
+                     </button>
+                   </div>
+                 </div>
+
+                 {register.isError && (
                   <div className="p-3 text-sm text-red-500 bg-red-50 dark:bg-red-900/20 rounded-lg border border-red-100 dark:border-red-800">
                     {register.error?.message || "Registration failed. Please try again."}
                   </div>

@@ -15,13 +15,27 @@ class ApiError extends Error {
 
 interface FetchOptions extends RequestInit {
   token?: string;
+  query?: Record<string, string | number | boolean | undefined>;
 }
+
+const buildQueryString = (query?: FetchOptions['query']) => {
+  if (!query) return '';
+  const searchParams = new URLSearchParams();
+
+  Object.entries(query).forEach(([key, value]) => {
+    if (value === undefined || value === null) return;
+    searchParams.append(key, String(value));
+  });
+
+  const queryString = searchParams.toString();
+  return queryString ? `?${queryString}` : '';
+};
 
 export async function apiFetch<T>(
   endpoint: string,
   options: FetchOptions = {}
 ): Promise<T> {
-  const { token: optionsToken, ...fetchOptions } = options;
+  const { token: optionsToken, query, ...fetchOptions } = options;
 
   const token = optionsToken || useAuthStore.getState().token;
 
@@ -35,7 +49,7 @@ export async function apiFetch<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const url = `${API_BASE_URL}${endpoint}`;
+  const url = `${API_BASE_URL}${endpoint}${buildQueryString(query)}`;
 
   try {
     const response = await fetch(url, {

@@ -4,16 +4,18 @@ import { useAttendanceStore } from '@/lib/store/attendance.store';
 import type { MarkAttendanceData } from '@/types';
 
 export function useAttendance(params: {
-  schoolId: string;
+  schoolId?: string;
   classId?: string;
   studentId?: string;
   startDate?: string;
   endDate?: string;
 }) {
+  const enabled = Boolean(params.schoolId || params.classId || params.studentId);
+
   return useQuery({
     queryKey: ['attendance', params],
     queryFn: () => attendanceApi.getAttendance(params),
-    enabled: !!params.schoolId,
+    enabled,
   });
 }
 

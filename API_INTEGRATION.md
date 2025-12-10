@@ -1,110 +1,104 @@
 # API Integration Guide
 
-This document describes how the frontend integrates with the Cloudflare Workers backend.
+This document explains how the Next.js frontend talks to the Attendance Management API described in `api.json`. It reshapes the OpenAPI spec into practical guidance without changing the project structure.
 
 ## Table of Contents
-- [Architecture](#architecture)
-- [Authentication](#authentication)
+- [Overview & Architecture](#overview--architecture)
+- [Authentication & Authorization](#authentication--authorization)
 - [API Client](#api-client)
 - [React Query Hooks](#react-query-hooks)
+- [Domain Endpoints](#domain-endpoints)
+  - [Users & Auth](#users--auth)
+  - [Schools](#schools)
+  - [Teachers](#teachers)
+  - [Classes](#classes)
+  - [Students](#students)
+  - [Attendance](#attendance)
+  - [Analytics](#analytics)
 - [Error Handling](#error-handling)
 - [Offline Support](#offline-support)
+- [Testing API Integration](#testing-api-integration)
+- [Best Practices](#best-practices)
+- [Troubleshooting](#troubleshooting)
+- [Support](#support)
 
 ---
 
-## Architecture
+## Overview & Architecture
 
 ```
-┌─────────────────┐
-│   Next.js App   │
-│   (Frontend)    │
-└────────┬────────┘
-         │
-         │ HTTPS/JSON
-         │
-┌────────▼────────┐
-│  API Fetcher    │
-│  (src/lib/api)  │
-└────────┬────────┘
-         │
-         │ Bearer Token
-         │
-┌────────▼────────┐
-│ Cloudflare      │
-│ Workers API     │
-│ (Backend)       │
-└────────┬────────┘
-         │
-┌────────▼────────┐
-│  Cloudflare D1  │
-│   (Database)    │
-└─────────────────┘
+┌──────────────────────┐
+│      Next.js 16      │
+│   (App Router UI)    │
+└──────────┬───────────┘
+           │ HTTPS/JSON
+┌──────────▼───────────┐
+│  API Fetcher Layer   │  ← `src/lib/api`
+└──────────┬───────────┘
+           │ Bearer token
+┌──────────▼───────────┐
+│ Attendance API       │  ← `/api/*` routes from `api.json`
+└──────────┬───────────┘
+           │ Persistent storage (Cloudflare D1 / KV / Workers)
+┌──────────▼───────────┐
+│ Data layer           │
+└──────────────────────┘
 ```
+
+- **Base URL**: `process.env.NEXT_PUBLIC_API_URL` (e.g. `https://api.attendease.com`)
+- **Security**: HTTP bearer tokens (`Authorization: Bearer <JWT>`) defined in `components.securitySchemes.Bearer`.
+- **Transport**: JSON over HTTPS; no custom headers beyond auth/content-type.
 
 ---
 
-## Authentication
+## Authentication & Authorization
 
-### Flow
+All core auth endpoints live under `/api/users/*` unless stated otherwise. They enforce JSON bodies described in the OpenAPI spec.
 
-1. **Login**
+| Flow | Method & Path | Body summary | Success payload |
+| --- | --- | --- | --- |
+| Sign up user | `POST /api/users/sign-up` | `email`, `password`, optional `firstName`, `lastName` | `{ id }` |
+| Register owner + school | `POST /api/users/register-school-owner` | Adds `schoolName` | `{ id }` |
+| Sign in | `POST /api/users/sign-in` | `email`, `password` | `{ token }` |
+| SPA Google login | `POST /api/users/google/login` | `code`, optional `state` | `{ token, user }` |
+| Fetch profile | `GET /api/users/profile` | Bearer auth | `{ user: { ... } }` |
+| Accept teacher invite | `POST /api/teachers/accept-invite` | `token`, `password` | `{ token }` |
+
+### Token lifecycle
+
 ```typescript
-// User submits credentials
-POST /auth/login
-{
-  "email": "user@example.com",
-  "password": "password123"
-}
-
-// Backend responds with token
-{
-  "success": true,
-  "data": {
-    "token": "eyJhbGciOiJIUzI1NiIs...",
-    "user": {
-      "id": "user-123",
-      "email": "user@example.com",
-      "name": "John Doe",
-      "role": "owner",
-      "schoolId": "school-456"
-    }
-  }
-}
-```
-
-2. **Token Storage**
-```typescript
-// Stored in Zustand with persistence
-useAuthStore.getState().setAuth(token, user);
-// Persisted to localStorage automatically
-```
-
-3. **Authenticated Requests**
-```typescript
-// Token automatically attached to all requests
-GET /schools/school-456
-Headers: {
-  "Authorization": "Bearer eyJhbGciOiJIUzI1NiIs..."
-}
-```
-
-4. **Token Expiration**
-```typescript
-// 401 response triggers auto-logout
+// src/lib/api/fetcher.ts
 if (response.status === 401) {
   useAuthStore.getState().clearAuth();
   router.push('/auth/login');
 }
 ```
 
+- Persist auth state with `zustand/persist`.
+- Encourage proactive expiration checks before mutating (especially on slow networks).
+- Google login endpoint is optimized for SPAs—no backend callback required.
+
+### Sample: Accepting an invite
+
+```http
+POST /api/teachers/accept-invite
+Content-Type: application/json
+
+{
+  "token": "invite-token",
+  "password": "TeacherP@ss1"
+}
+```
+
+Responses:
+- `200`: `{ "token": "<jwt>" }`
+- `404`: invite already used or expired (surface message to user).
+
 ---
 
 ## API Client
 
-### Base Configuration
-
 ```typescript
-// src/lib/api/fetcher.ts
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export async function apiFetch<T>(
@@ -112,222 +106,181 @@ export async function apiFetch<T>(
   options: FetchOptions = {}
 ): Promise<T> {
   const token = useAuthStore.getState().token;
-  
   const headers = {
     'Content-Type': 'application/json',
-    ...(token && { 'Authorization': `Bearer ${token}` }),
+    ...(token && { Authorization: `Bearer ${token}` }),
     ...options.headers,
   };
-  
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers,
   });
-  
-  // Handle errors
+
   if (!response.ok) {
-    throw new ApiError(response.status, await response.text());
+    const message = await response.text();
+    throw new ApiError(response.status, message);
   }
-  
+
   return response.json();
 }
 ```
 
-### Usage
-
-```typescript
-// GET request
-const schools = await api.get<School[]>('/schools');
-
-// POST request
-const newClass = await api.post<Class>('/schools/123/classes', {
-  name: 'Math 101',
-  grade: '10',
-});
-
-// PUT request
-const updated = await api.put<Student>('/students/456', {
-  name: 'Updated Name',
-});
-
-// DELETE request
-await api.delete('/classes/789');
-```
+- Wrap `apiFetch` with lightweight helpers (`api.get`, `api.post`, …) to centralize verb usage.
+- Store endpoint constants (e.g., `/api/attendance/mark`) in `src/lib/api/routes.ts`.
+- Generate request/response types from `api.json` via `openapi-typescript` for compile-time safety.
 
 ---
 
 ## React Query Hooks
 
-### Why React Query?
-
-- Automatic caching
-- Background refetching
-- Optimistic updates
-- Loading/error states
-- Deduplication
-
-### Example: Classes Hook
+Continue using React Query for all server state:
 
 ```typescript
-// src/lib/hooks/useClasses.ts
-export function useClasses(schoolId: string) {
+export function useClasses() {
   return useQuery({
-    queryKey: ['classes', schoolId],
-    queryFn: () => classApi.listClasses(schoolId),
-    enabled: !!schoolId,
-    staleTime: 60 * 1000, // 1 minute
+    queryKey: ['classes'],
+    queryFn: classApi.list,
+    staleTime: 60_000,
   });
 }
 
-// Usage in component
-function ClassesPage() {
-  const { data: classes, isLoading, error } = useClasses(schoolId);
-  
-  if (isLoading) return <Spinner />;
-  if (error) return <Error message={error.message} />;
-  
-  return <ClassList classes={classes} />;
-}
-```
-
-### Mutations
-
-```typescript
-export function useCreateClass(schoolId: string) {
+export function useCreateClass() {
   const queryClient = useQueryClient();
-  
   return useMutation({
-    mutationFn: (data: CreateClassData) => 
-      classApi.createClass(schoolId, data),
-    
-    // Optimistic update
-    onMutate: async (newClass) => {
-      await queryClient.cancelQueries(['classes', schoolId]);
-      
-      const previous = queryClient.getQueryData(['classes', schoolId]);
-      
-      queryClient.setQueryData(['classes', schoolId], (old: Class[]) => [
-        ...old,
-        { ...newClass, id: 'temp-id' },
-      ]);
-      
-      return { previous };
-    },
-    
-    // Rollback on error
-    onError: (err, newClass, context) => {
-      queryClient.setQueryData(
-        ['classes', schoolId],
-        context.previous
-      );
-    },
-    
-    // Refetch on success
-    onSuccess: () => {
-      queryClient.invalidateQueries(['classes', schoolId]);
-    },
+    mutationFn: classApi.create,
+    onMutate: optimisticClassCreate(queryClient),
+    onError: (_err, _vars, ctx) => ctx?.rollback?.(),
+    onSuccess: () => queryClient.invalidateQueries(['classes']),
   });
 }
 ```
+
+- Always include the domain identifier in the `queryKey` (`['students', classId]`).
+- Keep optimistic update helpers near their domain modules for easier maintenance.
+- Use `enabled` guards to avoid hitting the API with missing parameters.
+
+---
+
+## Domain Endpoints
+
+### Users & Auth
+
+```text
+POST /api/users/sign-up
+POST /api/users/register-school-owner
+POST /api/users/sign-in
+POST /api/users/google/login
+GET  /api/users/profile
+```
+
+- Request bodies validate email format and enforce password length (≥ 8).
+- Profile responses return `user.id`, `email`, `first_name`, `last_name`, `created_at`.
+- Google login returns `role` (`super_admin | school_owner | teacher`) plus `schoolId` if applicable.
+
+### Schools
+
+| Method | Path | Description | Body | Success |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/schools` | Create school (owners only) | `{ name, address? }` | `201 { id }` |
+| `GET` | `/api/schools/{id}` | Fetch school meta | – | `200 { school }` |
+| `PATCH` | `/api/schools/{id}` | Update `name`/`address` | Partial object | `200 { school }` |
+
+Error responses: `400` (validation), `401` (missing auth), `404` (unknown school).
+
+### Teachers
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/teachers/invite` | Owners invite teachers (`email`, `firstName`, `lastName`). |
+| `POST` | `/api/teachers/accept-invite` | Token + password to activate account. |
+| `GET` | `/api/teachers` | List teachers for the authenticated school. |
+
+List responses include `id`, `firstName`, `lastName`, `email`, `schoolId`, `createdAt`.
+
+### Classes
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/classes` | Create class with `name` and optional `teacherId`. |
+| `GET` | `/api/classes` | List classes for the current school. |
+| `GET` | `/api/classes/{id}` | Retrieve single class details. |
+| `PATCH` | `/api/classes/{id}` | Update `name`/`teacherId`. |
+| `DELETE` | `/api/classes/{id}` | Remove a class. |
+
+Create responses return `{ id }`; detail responses include `teacherId`, `schoolId`, `createdAt`, `updatedAt`.
+
+### Students
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/students` | Create student (`firstName`, `lastName`, `classId`, optional `parentEmail`/`parentPhone`). |
+| `GET` | `/api/students` | List students for a school/class (query parameters supported). |
+| `GET` | `/api/students/{id}` | Fetch student details. |
+| `PATCH` | `/api/students/{id}` | Update profile/contact info. |
+| `DELETE` | `/api/students/{id}` | Remove student record. |
+
+Collections return `{ students: Student[] }` with audit metadata.
+
+### Attendance
+
+| Method | Path | Description | Required fields |
+| --- | --- | --- | --- |
+| `POST` | `/api/attendance/mark` | Record attendance | `studentId`, `classId`, `status (present|absent|late)`; optional `date`, `note`. |
+| `GET` | `/api/attendance/class/{classId}` | Query attendance for class (optional `startDate`, `endDate`) | Path `classId`. |
+| `GET` | `/api/attendance/student/{studentId}` | Query attendance for student (optional date range) | Path `studentId`. |
+
+Responses follow `{ attendance: AttendanceRecord[] }` with `schoolId`, `teacherId`, timestamps, and notes.
+
+### Analytics
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/analytics/school` | School-wide stats (optional `startDate`, `endDate`). |
+| `GET` | `/api/analytics/class/{classId}` | Class-level breakdowns. |
+| `GET` | `/api/analytics/student/{studentId}` | Student trend data. |
+
+Each endpoint returns `{ stats: ... }`. Handle `null` gracefully when insufficient data exists.
 
 ---
 
 ## Error Handling
 
-### API Error Types
+The API returns consistent error envelopes:
+
+```json
+{
+  "message": "Human readable summary"
+}
+```
 
 ```typescript
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
-    public data?: any
+    public data?: unknown
   ) {
     super(message);
   }
 }
 ```
 
-### Error Responses
+- **400** – Validation (surface `message` next to the form).
+- **401** – Missing/expired token (force logout).
+- **403** – Role mismatch (display permission warning).
+- **404** – Resource missing (invite token, school, etc.).
+- **500** – Unexpected server error (toast + logging).
 
-```typescript
-// 400 Bad Request
-{
-  "success": false,
-  "error": "Invalid input",
-  "message": "Email is required"
-}
-
-// 401 Unauthorized
-{
-  "success": false,
-  "error": "Unauthorized",
-  "message": "Invalid or expired token"
-}
-
-// 403 Forbidden
-{
-  "success": false,
-  "error": "Forbidden",
-  "message": "You don't have permission"
-}
-
-// 404 Not Found
-{
-  "success": false,
-  "error": "Not found",
-  "message": "Resource not found"
-}
-
-// 500 Server Error
-{
-  "success": false,
-  "error": "Internal server error",
-  "message": "Something went wrong"
-}
-```
-
-### Handling in Components
-
-```typescript
-function MyComponent() {
-  const { data, error, isError } = useQuery(...);
-  
-  if (isError) {
-    // Show user-friendly message
-    return (
-      <Alert variant="error">
-        {error.message || 'Something went wrong'}
-      </Alert>
-    );
-  }
-  
-  // ... rest of component
-}
-```
-
-### Global Error Handler
-
-```typescript
-// src/lib/api/fetcher.ts
-if (!response.ok) {
-  const error = await response.json();
-  
-  // Show toast notification
-  toast.error(error.message || 'An error occurred');
-  
-  throw new ApiError(response.status, error.message);
-}
-```
+All React Query hooks should branch on `isError` and render accessible alerts.
 
 ---
 
 ## Offline Support
 
-### Attendance Offline Queue
+Attendance writes must remain resilient offline.
 
 ```typescript
-// src/lib/store/attendance.store.ts
 interface OfflineAttendance {
   tempId: string;
   studentId: string;
@@ -335,364 +288,70 @@ interface OfflineAttendance {
   date: string;
   status: 'present' | 'absent' | 'late';
   timestamp: number;
-}
-
-export const useAttendanceStore = create<AttendanceState>()(
-  persist(
-    (set, get) => ({
-      offlineQueue: [],
-      isOnline: true,
-      
-      addToOfflineQueue: (attendance) => {
-        set((state) => ({
-          offlineQueue: [
-            ...state.offlineQueue,
-            {
-              ...attendance,
-              tempId: `offline-${Date.now()}`,
-              timestamp: Date.now(),
-            },
-          ],
-        }));
-      },
-      
-      syncOfflineQueue: async () => {
-        const { offlineQueue } = get();
-        
-        for (const record of offlineQueue) {
-          try {
-            await attendanceApi.markAttendance(record);
-            get().removeFromOfflineQueue(record.tempId);
-          } catch (error) {
-            console.error('Failed to sync:', error);
-          }
-        }
-      },
-    }),
-    { name: 'attendance-storage' }
-  )
-);
-```
-
-### Online/Offline Detection
-
-```typescript
-// src/hooks/useOnlineStatus.ts
-export function useOnlineStatus() {
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const { syncOfflineQueue } = useAttendanceStore();
-  
-  useEffect(() => {
-    const handleOnline = () => {
-      setIsOnline(true);
-      syncOfflineQueue(); // Auto-sync when back online
-    };
-    
-    const handleOffline = () => {
-      setIsOnline(false);
-    };
-    
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-  
-  return isOnline;
+  note?: string;
 }
 ```
 
-### Usage in Components
-
-```typescript
-function MarkAttendance() {
-  const isOnline = useOnlineStatus();
-  const markAttendance = useMarkAttendance();
-  
-  const handleSubmit = (data) => {
-    if (!isOnline) {
-      // Save to offline queue
-      useAttendanceStore.getState().addToOfflineQueue(data);
-      toast.info('Saved offline. Will sync when online.');
-    } else {
-      // Submit immediately
-      markAttendance.mutate(data);
-    }
-  };
-  
-  return (
-    <div>
-      {!isOnline && (
-        <Alert variant="warning">
-          You're offline. Changes will sync when reconnected.
-        </Alert>
-      )}
-      {/* ... form */}
-    </div>
-  );
-}
-```
-
----
-
-## API Endpoints Reference
-
-### Authentication
-
-```typescript
-POST   /auth/login              // Login
-POST   /auth/register           // Register owner
-POST   /auth/forgot-password    // Request password reset
-POST   /auth/reset-password     // Reset password
-POST   /auth/accept-invite      // Accept teacher invitation
-GET    /auth/me                 // Get current user
-POST   /auth/logout             // Logout
-```
-
-### Schools
-
-```typescript
-GET    /schools                 // List all schools (admin)
-GET    /schools/:id             // Get school details
-PUT    /schools/:id             // Update school
-```
-
-### Teachers
-
-```typescript
-GET    /schools/:schoolId/teachers           // List teachers
-POST   /schools/:schoolId/teachers/invite    // Invite teacher
-GET    /teachers/:id                         // Get teacher
-PUT    /teachers/:id                         // Update teacher
-DELETE /teachers/:id                         // Remove teacher
-```
-
-### Students
-
-```typescript
-GET    /schools/:schoolId/students    // List students
-POST   /schools/:schoolId/students    // Create student
-GET    /students/:id                  // Get student
-PUT    /students/:id                  // Update student
-DELETE /students/:id                  // Delete student
-POST   /schools/:schoolId/students/bulk  // Bulk upload CSV
-```
-
-### Classes
-
-```typescript
-GET    /schools/:schoolId/classes    // List classes
-POST   /schools/:schoolId/classes    // Create class
-GET    /classes/:id                  // Get class
-PUT    /classes/:id                  // Update class
-DELETE /classes/:id                  // Delete class
-GET    /classes/:id/students         // Get class students
-```
-
-### Attendance
-
-```typescript
-POST   /attendance              // Mark attendance
-POST   /attendance/bulk         // Bulk mark attendance
-GET    /attendance              // Get attendance records
-PUT    /attendance/:id          // Update attendance
-```
-
-### Analytics
-
-```typescript
-GET    /analytics/:schoolId/overview           // School overview
-GET    /analytics/classes/:classId             // Class analytics
-GET    /analytics/students/:studentId          // Student analytics
-```
-
-### Subscriptions
-
-```typescript
-GET    /subscriptions/:schoolId                // Get subscription
-POST   /subscriptions/:schoolId/upgrade        // Upgrade plan
-POST   /subscriptions/:schoolId/cancel         // Cancel subscription
-POST   /subscriptions/:schoolId/checkout       // Create checkout session
-```
-
----
-
-## Request/Response Examples
-
-### Create Student
-
-**Request:**
-```http
-POST /schools/school-123/students
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
-
-{
-  "name": "John Doe",
-  "email": "john@example.com",
-  "studentNumber": "S12345",
-  "grade": "10",
-  "classId": "class-456"
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "student-789",
-    "schoolId": "school-123",
-    "classId": "class-456",
-    "name": "John Doe",
-    "email": "john@example.com",
-    "studentNumber": "S12345",
-    "grade": "10",
-    "status": "active",
-    "createdAt": "2024-01-15T10:30:00Z"
-  }
-}
-```
-
-### Mark Attendance
-
-**Request:**
-```http
-POST /attendance
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
-
-{
-  "studentId": "student-789",
-  "classId": "class-456",
-  "date": "2024-01-15",
-  "status": "present",
-  "notes": "On time"
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "attendance-101",
-    "studentId": "student-789",
-    "classId": "class-456",
-    "date": "2024-01-15",
-    "status": "present",
-    "markedBy": "teacher-456",
-    "markedAt": "2024-01-15T09:05:00Z",
-    "notes": "On time"
-  }
-}
-```
+1. Queue submissions when `useOnlineStatus()` reports `false`.
+2. Persist via `zustand/persist` (key: `attendance-storage`).
+3. On reconnect, iterate queue → `attendanceApi.mark(record)` → `removeFromOfflineQueue(tempId)`.
+4. Notify users with toasts so they know when syncing succeeds or fails.
 
 ---
 
 ## Testing API Integration
 
-### Manual Testing
+### Manual smoke testing
 
-```typescript
-// Test in browser console
-const response = await fetch('http://localhost:3000/api/test', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'Authorization': 'Bearer YOUR_TOKEN',
-  },
-  body: JSON.stringify({ test: 'data' }),
-});
-
-const data = await response.json();
-console.log(data);
+```bash
+curl -X POST "$NEXT_PUBLIC_API_URL/api/users/sign-in" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"owner@example.com","password":"secret123"}'
 ```
 
-### Using React Query Devtools
+- Mirror every endpoint in Postman/Bruno collections generated from `api.json`.
+- Leverage React Query Devtools in `src/app/layout.tsx` to inspect cache state.
 
-```typescript
-// Add to src/app/layout.tsx
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+### Component tests
 
-export default function RootLayout({ children }) {
-  return (
-    <QueryProvider>
-      {children}
-      <ReactQueryDevtools initialIsOpen={false} />
-    </QueryProvider>
-  );
-}
-```
+- Mock `apiFetch` or use MSW with fixtures derived from the spec.
+- Assert that hooks call correct endpoints, pass bodies, and handle `ApiError`.
 
 ---
 
 ## Best Practices
 
-1. **Always use React Query hooks** - Don't call API directly in components
-2. **Handle loading states** - Show spinners/skeletons
-3. **Handle errors gracefully** - Show user-friendly messages
-4. **Implement optimistic updates** - Better UX
-5. **Use proper TypeScript types** - Type safety
-6. **Cache appropriately** - Set correct staleTime
-7. **Invalidate queries** - After mutations
-8. **Test offline scenarios** - Ensure offline support works
-9. **Log errors** - Use Sentry or similar
-10. **Monitor API performance** - Track slow requests
+1. **Mirror `api.json`** – Define route constants and regenerate TS types whenever the spec changes.
+2. **Centralize domain APIs** – `studentApi`, `classApi`, etc., should be the single touch points for components.
+3. **Use React Query for everything** – Avoid raw `fetch` calls in components.
+4. **Guard by role** – Hide owner-only actions in the UI to avoid avoidable `403`s.
+5. **Batch invalidations** – Invalidate the most specific query key after mutations (`['students', classId]`).
+6. **Log ApiError** – Forward status/message to monitoring (Sentry, Logtail).
+7. **Throttle analytics** – Debounce filter inputs before firing analytics requests.
+8. **Treat invites as secrets** – Never log invite tokens or JWTs.
+9. **Document drift** – PRs that change backend contracts must update `api.json` and regenerate types/docs.
+10. **Use feature flags** – Gate unaudited endpoints behind feature toggles when rolling out gradually.
 
 ---
 
 ## Troubleshooting
 
-### CORS Errors
-
-**Problem:** `Access-Control-Allow-Origin` error
-
-**Solution:** Configure backend CORS headers
-```typescript
-// Cloudflare Worker
-response.headers.set('Access-Control-Allow-Origin', 'https://your-domain.com');
-response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
-response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-```
-
-### Token Expiration
-
-**Problem:** Frequent 401 errors
-
-**Solution:** Implement token refresh
-```typescript
-// Check token expiration before requests
-if (isTokenExpired(token)) {
-  const newToken = await refreshToken();
-  useAuthStore.getState().setAuth(newToken, user);
-}
-```
-
-### Slow Requests
-
-**Problem:** API calls taking too long
-
-**Solution:**
-- Implement pagination
-- Add loading indicators
-- Use React Query caching
-- Optimize backend queries
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| `401 Unauthorized` | Missing/expired token | Clear auth store, prompt user to re-authenticate. |
+| `403 Forbidden` | Wrong role hitting restricted endpoint | Adjust UI gating or escalate user privileges. |
+| `400 Bad Request` | Validation failure | Surface `message`, double-check required fields (`classId`, etc.). |
+| Invite rejected | Token expired/used | Reissue via `/api/teachers/invite`. |
+| Analytics stale | Cached query too “fresh” | Reduce `staleTime` or trigger manual refetch. |
+| CORS errors | Backend origin mismatch | Update backend `Access-Control-Allow-*` headers. |
 
 ---
 
 ## Support
 
-For API integration issues:
-- Check backend logs
-- Use browser DevTools Network tab
-- Enable React Query Devtools
-- Check this documentation
-- Open GitHub issue
+- Check backend logs for request IDs associated with failures.
+- Use browser DevTools → Network to confirm payloads align with this guide.
+- Keep `api.json`, generated types, and this markdown in sync in the same PR.
+- Open a GitHub issue with request/response samples if additional help is needed.
 
----
-
-**Happy coding!** 🚀
+Happy building! 🚀

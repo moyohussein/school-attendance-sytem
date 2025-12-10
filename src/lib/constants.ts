@@ -78,8 +78,10 @@ export const ROUTES = {
   REGISTER: '/auth/register',
   FORGOT_PASSWORD: '/auth/forgot-password',
   RESET_PASSWORD: '/auth/reset-password',
-  ACCEPT_INVITE: '/auth/accept-invite',
-  
+   ACCEPT_INVITE: '/auth/accept-invite',
+   SETUP_SCHOOL: '/setup-school',
+   GUEST_ONBOARDING: '/guest-onboarding',
+
   OWNER_DASHBOARD: '/dashboard/owner',
   OWNER_CLASSES: '/dashboard/owner/classes',
   OWNER_STUDENTS: '/dashboard/owner/students',
@@ -88,12 +90,12 @@ export const ROUTES = {
   OWNER_ANALYTICS: '/dashboard/owner/analytics',
   OWNER_SUBSCRIPTION: '/dashboard/owner/subscription',
   OWNER_SETTINGS: '/dashboard/owner/settings',
-  
+
   TEACHER_DASHBOARD: '/dashboard/teacher',
   TEACHER_CLASSES: '/dashboard/teacher/classes',
   TEACHER_ATTENDANCE: '/dashboard/teacher/attendance',
   TEACHER_PROFILE: '/dashboard/teacher/profile',
-  
+
   ADMIN_DASHBOARD: '/dashboard/admin',
   ADMIN_SCHOOLS: '/dashboard/admin/schools',
   ADMIN_STATS: '/dashboard/admin/stats',
